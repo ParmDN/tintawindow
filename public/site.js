@@ -1,3 +1,5 @@
+const cmsUi=(()=>{try{return JSON.parse(document.getElementById('cms-ui')?.textContent||'{}');}catch{return {};}})();
+const uiText=(key,fallback,values={})=>(typeof cmsUi[key]==='string'&&cmsUi[key].trim()?cmsUi[key]:fallback).replace(/\{(\w+)\}/g,(match,key)=>Object.hasOwn(values,key)?String(values[key]):match);
 const one=(s,root=document)=>root.querySelector(s), all=(s,root=document)=>[...root.querySelectorAll(s)];
 const mobile=one('.mobile-toggle'),nav=one('#site-nav');
 const closeGroups=()=>all('.nav-toggle').forEach(b=>{b.setAttribute('aria-expanded','false');one('#'+b.getAttribute('aria-controls')).hidden=true;});
@@ -9,11 +11,11 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){const active=one('.
 all('#site-nav a').forEach(a=>a.addEventListener('click',closeNav));
 matchMedia('(min-width: 1101px)').addEventListener('change',e=>{if(e.matches)closeNav();});
 all('[data-film]').forEach(b=>b.addEventListener('click',()=>{all('[data-film]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));one('.demo-window').dataset.finish=b.dataset.film;one('#film-description').textContent={clear:'A clear outlook, with the right specification for your glass.',solar:'A tinted impression. Real samples help you compare light, reflection and colour.',privacy:'An obscured outlook for spaces where privacy matters more than a clear view.'}[b.dataset.film];}));
-all('[data-filter]').forEach(b=>b.addEventListener('click',()=>{all('[data-filter]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));let count=0;all('[data-category]').forEach(x=>{x.hidden=b.dataset.filter!=='All'&&x.dataset.category!==b.dataset.filter;if(!x.hidden)count++;});one('.gallery-count').textContent=`Showing ${count} photograph${count===1?'':'s'}`;}));
+all('[data-filter]').forEach(b=>b.addEventListener('click',()=>{all('[data-filter]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));let count=0;all('[data-category]').forEach(x=>{x.hidden=b.dataset.filter!=='All'&&x.dataset.category!==b.dataset.filter;if(!x.hidden)count++;});one('.gallery-count').textContent=uiText(count===1?'galleryOne':'galleryMany',`Showing ${count} photograph${count===1?'':'s'}`,{count});}));
 const dialog=one('.lightbox');let opener;
 all('[data-photo]').forEach(b=>b.addEventListener('click',()=>{opener=b;one('img',dialog).src=b.dataset.src;one('img',dialog).alt=one('img',b).alt;one('img',dialog).width=one('img',b).width;one('img',dialog).height=one('img',b).height;one('p',dialog).textContent=b.dataset.title;dialog.showModal();}));
 one('.lightbox-close')?.addEventListener('click',()=>dialog.close());dialog?.addEventListener('click',e=>{if(e.target===dialog)dialog.close();});dialog?.addEventListener('close',()=>opener?.focus());
-one('#faq-search')?.addEventListener('input',e=>{const query=e.target.value.trim().toLocaleLowerCase();let count=0;all('.faq-group').forEach(g=>{let groupCount=0;all('details',g).forEach(d=>{d.hidden=!d.textContent.toLowerCase().includes(query);if(!d.hidden){count++;groupCount++;}d.open=Boolean(query)&&!d.hidden;});g.hidden=groupCount===0;});one('#faq-search-status').textContent=query?(count?`${count} matching question${count===1?'':'s'}`:'No matching questions. Try another phrase or call 0800 368 468.') : '';});
+one('#faq-search')?.addEventListener('input',e=>{const query=e.target.value.trim().toLocaleLowerCase();let count=0;all('.faq-group').forEach(g=>{let groupCount=0;all('details',g).forEach(d=>{d.hidden=!d.textContent.toLowerCase().includes(query);if(!d.hidden){count++;groupCount++;}d.open=Boolean(query)&&!d.hidden;});g.hidden=groupCount===0;});one('#faq-search-status').textContent=query?(count?uiText(count===1?'faqOne':'faqMany',`${count} matching question${count===1?'':'s'}`,{count}):uiText('faqNoMatches','No matching questions. Try another phrase or call 0800 368 468.')) : '';});
 
 
 all('[data-light]').forEach(b=>b.addEventListener('click',()=>{const night=b.dataset.light==='night';all('[data-light]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));const model=one('.privacy-model');model.dataset.lighting=b.dataset.light;model.setAttribute('aria-label',night?'Night-time illustration: brighter inside than outside':'Daylight illustration: brighter outside than inside');one('#privacy-answer').textContent=night?'With lights on inside after dark, reflective film does not provide reliable privacy. Consider a frosted or opaque finish, or other window coverings, when night-time privacy is essential.':'When it is brighter outside, a suitable reflective film can reduce the view into the room. The result depends on the product and conditions.';}));
@@ -232,8 +234,7 @@ all('.nav-group').forEach(group=>{
 });
 // A native modal keeps keyboard focus inside it and restores the opening button.
 const quotePopup=one('.quote-dialog');let quoteOpener;
-all('a').filter(a=>/get a quote/i.test(a.textContent)&&/contact-for-window-tinting|#start-enquiry/.test(a.getAttribute('href')||'')).forEach(a=>{
- a.setAttribute('aria-haspopup','dialog');
+all('a').filter(a=>(a.hasAttribute('data-quote-action')||/get a quote/i.test(a.textContent))&&/contact-for-window-tinting|#start-enquiry/.test(a.getAttribute('href')||'')).forEach(a=>{
  a.addEventListener('click',e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();quoteOpener=a;if(nav?.classList.contains('open'))closeNav();quotePopup.showModal();document.body.classList.add('quote-open');});
 });
 one('.quote-dialog-close')?.addEventListener('click',()=>quotePopup.close());
@@ -245,7 +246,7 @@ all('[data-enquiry-form]').forEach(form=>{
  const checks=all('input[name="services"]',form),groups=all('[data-service-group]',form),summary=one('[data-service-summary]',form);
  function updateServices(){
   const selected=checks.filter(input=>input.checked);
-  summary.textContent=selected.length?`${selected.length} service${selected.length===1?'':'s'} selected`:'Choose services (optional)';
+  summary.textContent=selected.length?uiText(selected.length===1?'serviceOne':'serviceMany',`${selected.length} service${selected.length===1?'':'s'} selected`,{count:selected.length}):uiText('serviceNone','Choose services (optional)');
  }
  function updateProperty(){
   groups.forEach(group=>{const hidden=['Residential','Commercial'].includes(property.value)&&property.value!==group.dataset.serviceGroup;group.hidden=hidden;if(hidden)all('input',group).forEach(input=>{input.checked=false;});});
@@ -257,13 +258,56 @@ all('[data-enquiry-form]').forEach(form=>{
  checks.forEach(input=>{if(input.dataset.servicePath===location.pathname)input.checked=true;});updateProperty();
  photos.addEventListener('change',()=>{
   const files=[...photos.files];let message='';
-  if(files.length>5)message='Choose up to five photos. Clear this selection and choose fewer files.';
-  else if(files.some(file=>file.size>5*1024*1024))message='Each photo must be 5 MB or smaller. Please choose a smaller version.';
-  else if(files.some(file=>!['image/jpeg','image/png','image/webp'].includes(file.type)))message='Please choose JPG, PNG or WebP photos.';
+  if(files.length>5)message=uiText('tooManyPhotos','Choose up to five photos. Clear this selection and choose fewer files.');
+  else if(files.some(file=>file.size>5*1024*1024))message=uiText('photoTooLarge','Each photo must be 5 MB or smaller. Please choose a smaller version.');
+  else if(files.some(file=>!['image/jpeg','image/png','image/webp'].includes(file.type)))message=uiText('photoUnsupported','Please choose JPG, PNG or WebP photos.');
   photos.setCustomValidity(message);photos.setAttribute('aria-invalid',String(Boolean(message)));
-  status.textContent=message||(files.length?`${files.length} photo${files.length===1?'':'s'} selected: ${files.map(file=>file.name).join(', ')}`:'');
+  status.textContent=message||(files.length?uiText(files.length===1?'photoOne':'photoMany',`${files.length} photo${files.length===1?'':'s'} selected: ${files.map(file=>file.name).join(', ')}`,{count:files.length,files:files.map(file=>file.name).join(', ')}):'');
   status.classList.toggle('field-error',Boolean(message));clear.hidden=!files.length;
  });
  clear.addEventListener('click',()=>{photos.value='';photos.setCustomValidity('');photos.setAttribute('aria-invalid','false');status.textContent='';status.classList.remove('field-error');clear.hidden=true;photos.focus();});
- form.addEventListener('submit',e=>{e.preventDefault();if(!form.reportValidity())return;window.tintEnquiryPreview.complete(form.dataset.enquiryForm);});
+ let submitting=false;
+ const submitButton=one('[type="submit"]',form),submitStatus=one('[data-submit-status]',form);
+ form.addEventListener('submit',async e=>{
+  e.preventDefault();if(submitting||!form.reportValidity())return;
+  submitting=true;submitButton.disabled=true;form.setAttribute('aria-busy','true');
+  const restingLabel=submitButton.textContent;
+  submitButton.textContent=uiText('submittingLabel','Submitting...');
+  if(submitStatus)submitStatus.textContent='';
+  const values=new FormData(form);
+  const files=[...photos.files];
+  const payload={name:values.get('name'),email:values.get('email'),phone:values.get('phone'),city:values.get('city'),property:values.get('property'),services:values.getAll('services'),message:values.get('message'),measurements:values.get('measurements'),photos:files.map(file=>({name:file.name,type:file.type,size:file.size})),formId:form.dataset.enquiryForm,sourcePath:location.pathname};
+  try{
+   const send=async body=>{
+    const multipart=body instanceof FormData;
+    const response=await fetch('/api/forms/quote',{method:'POST',...(multipart?{}:{headers:{'Content-Type':'application/json'}}),body:multipart?body:JSON.stringify(body)});
+    const result=await response.json().catch(()=>null);
+    if(!response.ok||!result)throw new Error('not-accepted');
+    return result;
+   };
+   let result;
+   if(files.length){
+    const upload=await send({...payload,action:'start'});
+    if(typeof upload.submissionId!=='string'||typeof upload.uploadToken!=='string'||upload.partSize!==512*1024)throw new Error('invalid-upload');
+    for(let photoIndex=0;photoIndex<files.length;photoIndex++){
+     const file=files[photoIndex];
+     for(let offset=0,partIndex=0;offset<file.size;offset+=upload.partSize,partIndex++){
+      const part=new FormData();
+      part.set('action','photoPart');part.set('submissionId',upload.submissionId);part.set('uploadToken',upload.uploadToken);
+      part.set('photoIndex',String(photoIndex));part.set('partIndex',String(partIndex));part.set('file',file.slice(offset,offset+upload.partSize),'part');
+      let saved=false;
+      for(let attempt=0;attempt<2&&!saved;attempt++){try{saved=(await send(part)).uploaded===true;}catch(error){if(attempt)throw error;}}
+      if(!saved)throw new Error('photo-not-saved');
+     }
+    }
+    result=await send({action:'complete',submissionId:upload.submissionId,uploadToken:upload.uploadToken});
+   }else result=await send(payload);
+   if(result.accepted!==true)throw new Error('not-accepted');
+   if(quotePopup?.open)quotePopup.close();
+   window.tintEnquiry.complete(form.dataset.enquiryForm);
+  }catch{
+   if(submitStatus)submitStatus.textContent=uiText('submitError','We could not send your enquiry. Your details are still here. Please try again or call us.');
+   submitting=false;submitButton.disabled=false;submitButton.textContent=restingLabel;form.removeAttribute('aria-busy');
+  }
+ });
 });

@@ -1,11 +1,13 @@
 import type { NextConfig } from 'next';
+import {sanityEnvironment} from './sanity/environment';
 
 const config: NextConfig = {
-  output: 'export',
   trailingSlash: false,
-  images: { unoptimized: true },
+  images: {
+    unoptimized: true,
+    remotePatterns: [{protocol: 'https', hostname: 'cdn.sanity.io', pathname: `/images/${sanityEnvironment.projectId || '*'}/${sanityEnvironment.contentDataset}/**`}],
+  },
 };
 
-// Next emits route.html with trailingSlash:false. The build script subsequently
-// arranges those files as route/index.html without changing canonical URLs.
+// CMS revalidation and form handlers require the Next.js server runtime.
 export default config;

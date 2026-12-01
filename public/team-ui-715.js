@@ -1,6 +1,9 @@
 /* V7.15: small enhancements for the team's approved UI changes; no new dependency. */
 (() => {
   'use strict';
+  const cmsUi=(()=>{try{return JSON.parse(document.getElementById('cms-ui')?.textContent||'{}');}catch{return {};}})();
+  const uiText=(key,fallback,values={})=>(typeof cmsUi[key]==='string'&&cmsUi[key].trim()?cmsUi[key]:fallback).replace(/\{(\w+)\}/g,(match,key)=>Object.hasOwn(values,key)?String(values[key]):match);
+  
 
   function initialiseTeamUI() {
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -14,7 +17,7 @@
       const controls = document.createElement('div');
       controls.className = 'photo-rail-controls';
       controls.setAttribute('role', 'group');
-      controls.setAttribute('aria-label', title ? `Photograph controls: ${title}` : 'Photograph controls');
+      controls.setAttribute('aria-label', title ? uiText('photoControls','Photograph controls: {title}',{title}) : 'Photograph controls');
 
       function move(direction) {
         track.dispatchEvent(new Event('tint:carousel-interaction'));
@@ -34,7 +37,7 @@
         const button = document.createElement('button');
         button.type = 'button';
         button.setAttribute('aria-controls', track.id);
-        button.setAttribute('aria-label', direction < 0 ? 'Previous photographs' : 'Next photographs');
+        button.setAttribute('aria-label', direction < 0 ? uiText('previousPhotos','Previous photographs') : uiText('nextPhotos','Next photographs'));
         button.innerHTML = direction < 0
           ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>'
           : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';

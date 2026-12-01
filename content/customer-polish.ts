@@ -1,6 +1,7 @@
 // Read-only logic port of website/src/customer-polish.mjs. No filesystem effects.
 // Editorial changes apply to visible copy, never URLs, original source snapshots or product claims.
 const phrases: any=[
+ ["The form on this review website demonstrates the enquiry and thank-you journey only; completing it does not request a booking, callback or quote.","Submit the form to send your enquiry to our team. If it cannot be sent, your details stay in the form so you can try again or contact us directly."],
  ['In this review version, selected photographs stay on your device and are not uploaded.','Keep a copy of the photographs with your project notes, so you can identify the correct window when you call.'],
  ['The review form does not send aftercare requests or upload images, so please use those direct contact details when you need the team to respond.','For help with an existing installation, use those direct contact details and identify the pane that needs attention.'],
  ['Choose a window tint Christchurch homeowners and businesses can compare on their own glass, with suitable samples and clear fitting advice.','When choosing window tint in Christchurch, compare suitable samples on your own glass and ask about fitting and care.'],

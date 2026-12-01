@@ -373,7 +373,7 @@ export const routes: RouteHead[] = [
     "label": "Thank you",
     "type": "confirmation",
     "title": "Thank You | Tint A Window",
-    "description": "The Tint A Window enquiry confirmation page. This review version demonstrates the next step after completing a form; enquiries are not sent.",
+    "description": "Confirmation for window film quote enquiries sent to the Tint A Window team.",
     "documentTitle": "Thank You | Tint A Window",
     "canonical": "https://www.tintawindow.co.nz/thank-you",
     "socialImage": "https://www.tintawindow.co.nz/assets/architecture.webp",

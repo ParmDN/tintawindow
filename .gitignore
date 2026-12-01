@@ -5,8 +5,10 @@
 **/node_modules/
 **/.vercel/
 /.next/
+/.sanity/
 /out/
 **/*.tsbuildinfo
+/.npm-cache/
 # Downloaded browser binaries
 migration/verify/browsers/
 Changes/screenshots/
