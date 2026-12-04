@@ -21,6 +21,7 @@ export const structureFor = (includeSubmissions = true): StructureResolver => (S
       .initialValueTemplates(type === 'service' ? [S.initialValueTemplateItem('service-residential'), S.initialValueTemplateItem('service-commercial')] : [S.initialValueTemplateItem(type)])
   );
   return S.list().title('Website').items([
+    S.listItem().id('site-settings').title('Site Settings').child(S.list().title('Site Settings').items([...globalItems.filter(item => !['global.customerProof', 'global.enquiryUi'].includes(item.id)).map(item => fixed(item.id, item.id === 'global.siteSettings' ? 'Site Identity & SEO' : item.title, 'globalContent')), fixed('global.analyticsTracking', 'Analytics & Tracking', 'analyticsSettings')])),
     S.listItem().id('home-page').title('Home Page').child(S.list().title('Home Page').items([
       fixed('page.home', 'Page Settings & SEO Settings', 'pageSettings'),
       ...home.sections.map(section => fixed(section.id, friendlySectionName(section.title), 'pageSection')),
@@ -42,7 +43,6 @@ export const structureFor = (includeSubmissions = true): StructureResolver => (S
       ...[['blogPost', 'Blog Posts'], ['blogCategory', 'Categories'], ['blogAuthor', 'Authors'], ['blogTag', 'Tags']].map(([type, title]) => S.documentTypeListItem(type).title(title)),
     ])),
     fixed('global.customerProof', 'Testimonials & Customer Logos', 'globalContent'),
-    S.listItem().id('site-settings').title('Site Settings').child(S.list().title('Site Settings').items([...globalItems.filter(item => !['global.customerProof', 'global.enquiryUi'].includes(item.id)).map(item => fixed(item.id, item.id === 'global.siteSettings' ? 'Site Identity & SEO' : item.title, 'globalContent')), fixed('global.analyticsTracking', 'Analytics & Tracking', 'analyticsSettings')])),
     S.listItem().id('forms').title('Forms & Enquiries').child(S.list().title('Forms & Enquiries').items([
       fixed('global.enquiryUi', 'Form Labels & Confirmation', 'globalContent'),
       page('/thank-you', 'Thank You Page'),

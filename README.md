@@ -37,13 +37,19 @@ Use `.env.example` as the configuration checklist:
 | `NEXT_PUBLIC_SITE_URL` | Website origin for canonical and sitemap URLs |
 | `SITE_INDEXING_ENABLED` | Set to `true` only when search indexing is intended |
 
-Set `NEXT_PUBLIC_SITE_URL` once to control the base URL used by the sitemap, robots.txt, canonical and social URLs. In `.env.local`, use `NEXT_PUBLIC_SITE_URL=http://localhost:3000` for local development. In Vercel Production environment variables, use `NEXT_PUBLIC_SITE_URL=https://www.tintawindow.co.nz` (or the live domain). Change this value when the domain changes; page paths are preserved. Restart the local server after editing an environment file, or redeploy after changing the production value.
+Set `NEXT_PUBLIC_SITE_URL=https://www.tintawindow.co.nz` in `.env.local` and Vercel Production environment variables to keep sitemap, robots.txt, canonical and social URLs on the preferred www domain. This public URL also applies when browsing the site at `http://localhost:3000`; the local browser address stays usable. Change this value when the public domain changes; page paths are preserved. Restart the local server after editing an environment file, or redeploy after changing the production value.
 
 When this URL uses a `www.` hostname, Next.js permanently redirects the matching non-www host to it, preserving the path and query string. Requests to localhost, preview hosts and the preferred www host are unaffected. In Vercel Domains, connect the www domain to Production and set the non-www domain to redirect to www. The DNS records must point to that project before Vercel can serve the custom domains.
 
 Published CMS content is read at request time, bypassing the Sanity CDN. Changes appear on the next full page load; an open page does not update automatically. Local content provides fallbacks when CMS content is absent or unavailable. Existing webhook routes remain compatibility handlers and are not required for ordinary editorial updates.
 
 Studio manages page sections, shared content, media, blog posts, services, locations and enquiries. Uploading a Media Library asset does not place it on the website; select it in a content field and publish the document. Existing section templates support content edits; new layouts require code changes.
+
+In **Site Settings → Site Identity & SEO**, the **Schema Markup** tab accepts additional website JSON-LD as an object, an array, or an `@graph`. Paste JSON without script tags; invalid JSON is blocked, and published markup is rendered on all public pages alongside the existing page schemas. The **SEO Settings** tab includes a **Google Search Console verification code** field. Paste only the HTML verification tag's `content` value, publish, then verify the URL-prefix property in Search Console. This field verifies ownership; analytics remains under Analytics & Tracking.
+
+Legacy hidden section links are optional references. Their targets may remain unpublished while pages use their embedded content and fixed section registry; these links must not block page publishing. Normal content references continue to require published targets.
+
+The **Custom Code** tab in **Site Settings → Site Identity & SEO** contains **Custom Head Code** and **Custom Body Code**. Paste full HTML snippets (including script tags), then publish Site Settings and reload the website. Head snippets are placed in the public layout's head; body HTML appears immediately after the opening body tag, with body JavaScript loaded after hydration. Script IDs are generated when omitted so scripts execute once per document. JSON-LD and noscript markup are preserved. These fields do not run inside Studio. Keep a field empty to add no code.
 
 ## Enquiries and attachments
 

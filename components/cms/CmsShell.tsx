@@ -15,6 +15,7 @@ import {escapeHtml, normalizeLocalHrefs} from '../../lib/html';
 import {FloatingQuoteCta} from './FloatingQuoteCta';
 import {hasRichText} from '../../lib/sanity/richContent';
 import {PortableText} from './PortableText';
+import {CustomCode} from './CustomCode';
 
 export async function CmsShell({children}: {children: ReactNode}) {
   const globals = await getGlobals();
@@ -34,5 +35,5 @@ export async function CmsShell({children}: {children: ReactNode}) {
   const messageRich = enquiry?.confirmation?.messageRich;
   const dialog = <>{render(quoteDialog())}<script id="cms-confirmation" type="application/json" dangerouslySetInnerHTML={{__html: confirmation}} />{hasRichText(messageRich) && <template id="cms-confirmation-rich"><PortableText value={messageRich} inline /></template>}<script id="cms-ui" type="application/json" dangerouslySetInnerHTML={{__html: ui}} /></>;
   const floating = <FloatingQuoteCta>{render('<a class="button primary" href="/contact-for-window-tinting" data-quote-action>Get a Quote</a>', true)}</FloatingQuoteCta>;
-  return <SiteBody header={render(headerMarkup(home), true)} contactHeader={render(headerMarkup(contact), true)} footer={render(footer)} dialog={<>{dialog}{floating}<AnalyticsScripts /></>}>{children}</SiteBody>;
+  return <SiteBody bodyStart={<CustomCode code={globals['global.siteSettings']?.customBodyCode} placement="body" />} header={render(headerMarkup(home), true)} contactHeader={render(headerMarkup(contact), true)} footer={render(footer)} dialog={<>{dialog}{floating}<AnalyticsScripts /></>}>{children}</SiteBody>;
 }

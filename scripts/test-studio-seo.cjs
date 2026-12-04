@@ -18,6 +18,175 @@ const {indexingEnabled, sitemapEntry} = require('../lib/seo.ts');
 const robots = require('../app/robots.ts').default;
 const origin = process.env.NEXT_PUBLIC_SITE_URL;
 
+test('Site Settings validates JSON-LD and the Search Console verification code', async () => {
+  const {parseSchemaMarkup, serializeSchemaMarkup, validateSchemaMarkup, siteVerification, validateGoogleSiteVerification} = require('../lib/siteSettings.ts');
+  const {globalContent} = require('../sanity/schemas/globalContent.ts');
+  for (const name of ['schemaMarkup', 'googleSiteVerification', 'customHeadCode', 'customBodyCode']) {
+    const field = globalContent.fields.find(field => field.name === name);
+    assert.ok(field, name);
+    for (const id of ['global.siteSettings', 'drafts.global.siteSettings']) assert.equal(field.hidden({document: {_id: id}}), false);
+    assert.equal(field.hidden({document: {_id: 'global.contactDetails'}}), true);
+  }
+  assert.equal(validateSchemaMarkup(undefined), true);
+  assert.equal(validateSchemaMarkup('  '), true);
+  for (const value of ['invalid JSON', '<script>{}</script>', 'null', '[]', '[1]', '{"name":"Missing schema type"}']) {
+    assert.equal(typeof validateSchemaMarkup(value), 'string', value);
+    assert.equal(serializeSchemaMarkup(value), undefined, value);
+  }
+  const schema = {'@type': 'Organization', name: '</script><script>alert("test")</script>'};
+  const json = serializeSchemaMarkup(JSON.stringify(schema));
+  assert.ok(!json.includes('<'));
+  assert.equal(JSON.parse(json).name, schema.name);
+  assert.equal(JSON.parse(json)['@context'], 'https://schema.org');
+  assert.equal(parseSchemaMarkup('{"@graph":[{"@type":"WebSite"}]}')['@graph'].length, 1);
+  assert.equal(parseSchemaMarkup('[{"@type":"Organization"},{"@type":["WebSite","Thing"]}]').length, 2);
+  assert.deepEqual(siteVerification(' code_123-abc '), {google: 'code_123-abc'});
+  assert.equal(siteVerification(''), undefined);
+  assert.equal(validateGoogleSiteVerification(undefined), true);
+  assert.equal(typeof validateGoogleSiteVerification('<meta name="google-site-verification" content="code">'), 'string');
+
+  const {createSchema, validateDocument} = require('sanity');
+  const {schemaTypes} = require('../sanity/schemas/index.ts');
+  const compiled = createSchema({name: 'test', types: schemaTypes});
+  const previousWindow = global.window;
+  global.window = {setTimeout, clearTimeout};
+  try {
+    for (const invalid of [false, true]) {
+      const document = {_id: 'global.siteSettings', _type: 'globalContent', schemaMarkup: invalid ? 'invalid' : JSON.stringify(schema), googleSiteVerification: invalid ? '<meta content="code">' : 'code_123-abc'};
+      const markers = await validateDocument({document, workspace: {schema: compiled}, getDocumentExists: async () => false});
+      const errors = markers.filter(marker => marker.level === 'error');
+      assert.deepEqual(errors.map(error => error.path[0]).sort(), invalid ? ['googleSiteVerification', 'schemaMarkup'] : []);
+    }
+  } finally {
+    if (previousWindow === undefined) delete global.window; else global.window = previousWindow;
+  }
+});
+
+test('public layout renders site JSON-LD and exposes Google verification metadata', async () => {
+  const Module = require('node:module');
+  const React = require('react');
+  const {renderToStaticMarkup} = require('react-dom/server');
+  const {parse} = require('node-html-parser');
+  const layoutPath = require.resolve('../app/(website)/layout.tsx');
+  const site = {googleSiteVerification: 'verification-code_123', customHeadCode: '<meta name="custom-head-test" content="active">', schemaMarkup: JSON.stringify({'@type': 'WebSite', name: 'Tint A Window', description: '</script><script>unexpected</script>'})};
+  const mocks = {
+    '@/lib/sanity/fetch': {getGlobals: async () => ({'global.siteSettings': site})},
+    '@/lib/sanity/image': {imageUrl: () => ''},
+    '@/lib/siteSettings': require('../lib/siteSettings.ts'),
+    '@/components/cms/CustomCode': require('../components/cms/CustomCode.tsx'),
+    '@/components/cms/CmsShell': {CmsShell: ({children}) => React.createElement('body', null, children)},
+  };
+  const originalLoad = Module._load;
+  const originalCss = require.extensions['.css'];
+  const originalLayout = require.cache[layoutPath];
+  Module._load = function(request, parent, isMain) {
+    if (parent?.filename === layoutPath && Object.hasOwn(mocks, request)) return mocks[request];
+    return originalLoad.call(this, request, parent, isMain);
+  };
+  require.extensions['.css'] = () => {};
+  delete require.cache[layoutPath];
+  try {
+    const layout = require(layoutPath);
+    const metadata = await layout.generateMetadata();
+    assert.deepEqual(metadata.verification, {google: 'verification-code_123'});
+    const html = renderToStaticMarkup(await layout.default({children: React.createElement('main', null, 'Public page')}));
+    const dom = parse(html);
+    assert.equal(dom.querySelector('head meta[name="custom-head-test"]').getAttribute('content'), 'active');
+    const scripts = dom.querySelectorAll('script#site-schema-markup');
+    assert.equal(scripts.length, 1);
+    assert.equal(scripts[0].getAttribute('type'), 'application/ld+json');
+    assert.equal(JSON.parse(scripts[0].text)['@type'], 'WebSite');
+    assert.equal(dom.querySelectorAll('script').some(script => script.text === 'unexpected'), false);
+    site.schemaMarkup = 'invalid';
+    site.googleSiteVerification = '';
+    assert.equal((await layout.generateMetadata()).verification, undefined);
+    const fallback = parse(renderToStaticMarkup(await layout.default({children: null})));
+    assert.equal(fallback.querySelector('#site-schema-markup'), null);
+  } finally {
+    Module._load = originalLoad;
+    if (originalCss) require.extensions['.css'] = originalCss; else delete require.extensions['.css'];
+    if (originalLayout) require.cache[layoutPath] = originalLayout; else delete require.cache[layoutPath];
+  }
+});
+
+test('custom snippets preserve HTML and use stable Next.js script IDs and placement', () => {
+  const React = require('react');
+  const {renderToStaticMarkup} = require('react-dom/server');
+  const {parse} = require('node-html-parser');
+  const {CustomCode} = require('../components/cms/CustomCode.tsx');
+  const scriptModule = require('next/script');
+  const Script = scriptModule.default || scriptModule;
+  assert.equal(CustomCode({placement: 'head'}), null);
+  assert.equal(CustomCode({placement: 'body', code: '  '}), null);
+  const code = '<script async src="https://example.com/tag.js"></script><script>window.dataLayer=window.dataLayer||[];</script><script type="application/ld+json">{"@type":"Organization"}</script><noscript><iframe title="Tag manager" src="https://example.com/ns.html" height="0" width="0" style="display:none"></iframe></noscript>';
+  for (const placement of ['head', 'body']) {
+    const element = CustomCode({code, placement});
+    const children = React.Children.toArray(element.props.children);
+    const scripts = children.filter(child => child.type === Script);
+    assert.equal(scripts.length, 2);
+    assert.equal(scripts[0].props.src, 'https://example.com/tag.js');
+    assert.equal(scripts[0].props.async, true);
+    assert.equal(scripts[1].props.dangerouslySetInnerHTML.__html, 'window.dataLayer=window.dataLayer||[];');
+    assert.ok(scripts.every(script => script.props.strategy === (placement === 'head' ? 'beforeInteractive' : 'afterInteractive')));
+    assert.equal(new Set(scripts.map(script => script.props.id)).size, 2);
+    const repeated = React.Children.toArray(CustomCode({code, placement}).props.children).filter(child => child.type === Script);
+    assert.deepEqual(scripts.map(script => script.props.id), repeated.map(script => script.props.id));
+    const html = parse(renderToStaticMarkup(element));
+    assert.deepEqual(JSON.parse(html.querySelector('script[type="application/ld+json"]').text), {'@type': 'Organization'});
+    assert.equal(parse(html.querySelector('noscript').innerHTML).querySelector('iframe').getAttribute('title'), 'Tag manager');
+  }
+  const changed = React.Children.toArray(CustomCode({code: '<script>window.updated=true;</script>', placement: 'head'}).props.children);
+  const original = React.Children.toArray(CustomCode({code, placement: 'head'}).props.children);
+  assert.notEqual(changed[0].props.id, original[0].props.id);
+});
+
+test('body snippets are rendered before the site header', () => {
+  const Module = require('node:module'), React = require('react');
+  const {renderToStaticMarkup} = require('react-dom/server');
+  const {parse} = require('node-html-parser');
+  const {CustomCode} = require('../components/cms/CustomCode.tsx');
+  const bodyPath = require.resolve('../components/layout/SiteBody.tsx');
+  const originalLoad = Module._load, originalBody = require.cache[bodyPath];
+  Module._load = function(request, parent, isMain) {
+    if (parent?.filename === bodyPath && request === 'next/navigation') return {usePathname: () => '/'};
+    return originalLoad.call(this, request, parent, isMain);
+  };
+  delete require.cache[bodyPath];
+  try {
+    const {SiteBody} = require(bodyPath);
+    const html = renderToStaticMarkup(React.createElement(SiteBody, {
+      bodyStart: React.createElement(CustomCode, {placement: 'body', code: '<noscript><iframe title="Tag manager" src="https://example.com/ns.html"></iframe></noscript>'}),
+      header: React.createElement('header', null, 'Site header'), contactHeader: null, footer: null, dialog: null,
+    }, React.createElement('main', null, 'Page content')));
+    const dom = parse(html);
+    assert.equal(dom.querySelector('body').firstElementChild.tagName, 'NOSCRIPT');
+    assert.equal(dom.querySelectorAll('body > header').length, 1);
+    assert.equal(dom.querySelectorAll('main').length, 1);
+  } finally {
+    Module._load = originalLoad;
+    if (originalBody) require.cache[bodyPath] = originalBody; else delete require.cache[bodyPath];
+  }
+});
+
+test('legacy section references allow unpublished sections while content links stay validated', async () => {
+  const {createSchema, validateDocument} = require('sanity');
+  const {schemaTypes} = require('../sanity/schemas/index.ts');
+  const schema = createSchema({name: 'test', types: schemaTypes});
+  const previousWindow = global.window;
+  global.window = {setTimeout, clearTimeout};
+  try {
+    const page = {_id: 'drafts.page.about', _type: 'pageSettings', title: 'About', sections: [{_key: 'legacy', _type: 'reference', _ref: 'section.about.unpublished', _weak: true}]};
+    const validate = document => validateDocument({document, workspace: {schema}, getDocumentExists: async () => false});
+    assert.deepEqual((await validate(page)).filter(marker => marker.level === 'error'), []);
+    const invalid = {...page, relatedLinks: [{_key: 'link', _type: 'reference', _ref: 'page.unpublished'}]};
+    const errors = (await validate(invalid)).filter(marker => marker.level === 'error');
+    assert.equal(errors.length, 1);
+    assert.equal(errors[0].path[0], 'relatedLinks');
+  } finally {
+    if (previousWindow === undefined) delete global.window; else global.window = previousWindow;
+  }
+});
+
 test('non-www requests redirect to the configured www host, preserving paths and queries', async () => {
   const {unstable_getResponseFromNextConfig, getRedirectUrl} = require('next/experimental/testing/server');
   const nextConfig = require('../next.config.ts').default;
@@ -96,6 +265,8 @@ test('the complete Studio menu and Home Page document panes serialize', () => {
   const {structureFor} = require('../sanity/structure.ts');
   for (const includeSubmissions of [false, true]) {
     const tree = structureFor(includeSubmissions)(S, {getClient: () => ({withConfig() {return this;}})}).serialize();
+    assert.equal(tree.items[0].id, 'site-settings');
+    assert.equal(tree.items.filter(item => item.id === 'site-settings').length, 1);
     const home = tree.items.find(item => item.id === 'home-page').child;
     assert.equal(home.items.length, pageRegistry.find(page => page.type === 'home').sections.length + 1);
     for (const item of home.items) {

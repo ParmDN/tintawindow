@@ -44,6 +44,8 @@ export interface CmsDocument extends ContentSlots {
   messages?: Record<string, string>;
   submitLabel?: string; submittingLabel?: string; submitError?: string;
   structuredData?: {description?: string; descriptionRich?: PortableContent[]; serviceAreas?: string[]; sameAs?: string[]};
+  schemaMarkup?: string; googleSiteVerification?: string;
+  customHeadCode?: string; customBodyCode?: string;
   relatedLinks?: PublicPageReference[];
   provider?: string; measurementId?: string; containerId?: string;
   outlineLabels?: {introduction?: string; overview?: string; options?: string; spaces?: string; guide?: string; projects?: string; questions?: string};
