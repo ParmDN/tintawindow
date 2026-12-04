@@ -5,6 +5,7 @@ import {getHead, origin} from '../metadata';
 import {imageUrl} from './image';
 import {canonicalUrl} from '../site';
 import {richTextOrPlain} from './richContent';
+import {indexingEnabled} from '../seo';
 
 const filled = (value: string | undefined, fallback: string) => value ?? fallback;
 export async function cmsMetadata(path: string): Promise<Metadata> {
@@ -16,7 +17,7 @@ export async function cmsMetadata(path: string): Promise<Metadata> {
   const socialDescription = richTextOrPlain(seo?.ogDescriptionRich, filled(seo?.ogDescription, fallback.fullDescription));
   const canonical = seo?.canonical === '' ? undefined : canonicalUrl(seo?.canonical, new URL(fallback.canonical).pathname);
   const image = imageUrl(seo?.ogImage) || imageUrl(page.globals['global.siteSettings']?.seo?.ogImage) || fallback.image;
-  const noindex = page.definition.type === 'confirmation' || process.env.SITE_INDEXING_ENABLED !== 'true' || (seo?.noindex ?? true);
+  const noindex = ['confirmation', 'review', 'missing'].includes(page.definition.type) || !indexingEnabled() || (seo?.noindex ?? true);
   return {
     metadataBase: new URL(origin), title, description,
     alternates: {canonical}, robots: {index: !noindex, follow: page.definition.type !== 'confirmation' && !(seo?.nofollow ?? noindex)},

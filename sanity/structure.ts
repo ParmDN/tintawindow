@@ -15,7 +15,7 @@ export const structureFor = (includeSubmissions = true): StructureResolver => (S
     return fixed(entry.id, title, 'pageSettings');
   };
   const collection = (type: string, title: string, kinds: string[]) => S.listItem().id(type + '-collection').title(title).child(
-    S.documentList().title(title).schemaType(type)
+    S.documentList().title(title).schemaType(type).apiVersion('2024-01-01')
       .filter('_type == $type || (_type == "pageSettings" && _id in $ids)')
       .params({type, ids: pageRegistry.filter(page => kinds.includes(page.type)).map(page => page.id)})
       .initialValueTemplates(type === 'service' ? [S.initialValueTemplateItem('service-residential'), S.initialValueTemplateItem('service-commercial')] : [S.initialValueTemplateItem(type)])
@@ -49,7 +49,7 @@ export const structureFor = (includeSubmissions = true): StructureResolver => (S
     ])),
     ...(includeSubmissions ? [formSubmissionsStructure(S, context)] : []),
     S.listItem().id('media-library').title('Media Library').child(S.component().id('media-library').title('Media Library').component(MediaLibrary)),
-    S.listItem().title('Legal Pages').child(S.documentList().title('Legal Pages').schemaType('pageSettings').filter('_type == "pageSettings" && path in ["/privacy", "/privacy-policy", "/terms", "/terms-and-conditions"]').initialValueTemplates([])),
+    S.listItem().title('Legal Pages').child(S.documentList().title('Legal Pages').schemaType('pageSettings').apiVersion('2024-01-01').filter('_type == "pageSettings" && path in ["/privacy", "/privacy-policy", "/terms", "/terms-and-conditions"]').initialValueTemplates([])),
     S.listItem().id('system-pages').title('System & Review Pages').child(S.list().title('System & Review Pages').items(standalone.filter(page => ['review', 'missing'].includes(page.type)).map(page => fixed(page.id, page.title, 'pageSettings')))),
   ]);
 };

@@ -80,7 +80,12 @@ export function initialBlogContent() {
 }
 export function initialDocument(id: string) {
   const {_id, ...value} = seedEditorValue((defaults as Record<string, Record<string, unknown>>)[id] ?? {});
-  if (value._type === 'pageSettings') return {...value, content: initialPageContent(id)};
+  if (value._type === 'pageSettings') {
+    // Sections are opened by registry ID, and may not exist in the dataset yet.
+    // Seeding these legacy strong references makes Sanity reject the first draft.
+    const {sections, ...settings} = value;
+    return {...settings, content: initialPageContent(id)};
+  }
   if (id === 'global.customerProof') return {...value, testimonials: customerEvidence.reviews.map((review, index) => ({...review, _type: 'customerReview', _key: 'review-' + (index + 1)})), customerLogos: customerEvidence.logos.map((logo, index) => ({_type: 'customerLogo', _key: 'logo-' + (index + 1), name: logo.name, fallbackSrc: '/assets/customer-logos/' + logo.file, width: logo.width, height: logo.height, image: {_type: 'accessibleImage', alt: logo.name, decorative: false}}))};
   if (id === 'blogPage.seo') return {...value, content: initialBlogContent()};
   return value;

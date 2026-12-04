@@ -6,6 +6,7 @@ import {imageUrl} from './image';
 import {origin} from '../metadata';
 import {canonicalUrl} from '../site';
 import {richTextOrPlain} from './richContent';
+import {indexingEnabled} from '../seo';
 
 export async function contentMetadata({path, seo, title: fallbackTitle, description: fallbackDescription, image: fallbackImage, articleDate, defaultNoindex = true}: {
   path: string; seo?: SeoSettings; title: string; description: string; image?: CmsImage | string; articleDate?: string; defaultNoindex?: boolean;
@@ -16,7 +17,7 @@ export async function contentMetadata({path, seo, title: fallbackTitle, descript
   const socialTitle = seo?.ogTitle ?? title, socialDescription = richTextOrPlain(seo?.ogDescriptionRich, seo?.ogDescription ?? description);
   const image = canonicalUrl(imageUrl(seo?.ogImage) || (typeof fallbackImage === 'string' ? fallbackImage : imageUrl(fallbackImage)) || imageUrl(site?.seo?.ogImage), '/assets/architecture.webp');
   const canonical = seo?.canonical === '' ? undefined : canonicalUrl(seo?.canonical, path);
-  const enabled = process.env.SITE_INDEXING_ENABLED === 'true';
+  const enabled = indexingEnabled();
   const noindex = seo?.noindex ?? defaultNoindex;
   return {metadataBase: new URL(origin), title, description,
     alternates: {canonical}, robots: {index: enabled && !noindex, follow: enabled && !(seo?.nofollow ?? noindex)},

@@ -6,7 +6,11 @@ import {ContentCopyInput} from '../inputs/ContentCopyInput';
 export const accessibleImage = defineType({
   name: 'accessibleImage', title: 'Image', type: 'image', components: {input: ContextImageInput}, options: {hotspot: true},
   fields: [
-    defineField({name: 'alt', title: 'Alt text', type: 'string', description: 'Describe the image for people who cannot see it. Leave empty only for decorative images.', validation: rule => rule.custom((value, context) => (context.parent as {decorative?: boolean})?.decorative || value?.trim() ? true : 'Add alt text or mark this image decorative.')}),
+    defineField({name: 'alt', title: 'Alt text', type: 'string', description: 'Describe the image for people who cannot see it. Leave empty only for decorative images.', validation: rule => rule.custom((value, context) => {
+      const image = context.parent as {asset?: {_ref?: string}; decorative?: boolean} | undefined;
+      // Optional image objects can exist from field defaults without an asset.
+      return !image?.asset?._ref || image.decorative || Boolean(value?.trim()) ? true : 'Add alt text or mark this image decorative.';
+    })}),
     defineField({name: 'decorative', title: 'Decorative image', type: 'boolean', initialValue: false}),
     defineField({name: 'caption', type: 'text'}), richSibling("caption", "caption"), defineField({name: 'credit', type: 'string', hidden: true}),
   ],

@@ -10,6 +10,7 @@
     "dev": "next dev",
     "build": "next build",
     "check": "node scripts/check.mjs",
+    "test:studio-seo": "node scripts/test-studio-seo.cjs",
     "sitemap:draft": "node scripts/sitemap-draft.mjs",
     "parity:capture": "node scripts/parity/capture.mjs",
     "parity:normalize": "node scripts/parity/normalize-html.mjs",
