@@ -5,6 +5,7 @@ import {imageUrl} from '../../lib/sanity/image';
 import {canonicalUrl} from '../../lib/site';
 import {RelatedPages} from '../cms/RelatedPages';
 import {richTextOrPlain, hasRichText} from '../../lib/sanity/richContent';
+import {PortableText} from '../cms/PortableText';
 
 /** Server-only route adapter. It neither wraps nor re-polishes final mainHtml. */
 export async function PageMain({ path }: { path: string }) {
@@ -32,8 +33,9 @@ export async function PageMain({ path }: { path: string }) {
     if (schema['@type'] === 'Service' && site?.structuredData?.serviceAreas != null) schema.areaServed = site.structuredData.serviceAreas.map(name => ({'@type': 'Place', name}));
   }
   const jsonLd = JSON.stringify(head.schemas).replaceAll('<', '\\u003c');
+  const confirmation = page.globals['global.enquiryUi']?.confirmation;
   return <>
     <script type="application/ld+json" dangerouslySetInnerHTML={{__html: jsonLd}} />
-    <main id="main" suppressHydrationWarning><CmsMarkup html={page.mainHtml} /><RelatedPages links={page.cms?.relatedLinks} /></main>
+    <main id="main" suppressHydrationWarning><CmsMarkup html={page.mainHtml} confirmation={{heading: confirmation?.heading, message: hasRichText(confirmation?.messageRich) ? <PortableText value={confirmation.messageRich} inline /> : confirmation?.message}} /><RelatedPages links={page.cms?.relatedLinks} /></main>
   </>;
 }

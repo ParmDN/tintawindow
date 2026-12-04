@@ -1,4 +1,5 @@
 import type { NextConfig } from 'next';
+import {PHASE_DEVELOPMENT_SERVER} from 'next/constants';
 import {sanityEnvironment} from './sanity/environment';
 import {SITE_ORIGIN} from './lib/site';
 
@@ -21,4 +22,7 @@ const config: NextConfig = {
 };
 
 // CMS revalidation and form handlers require the Next.js server runtime.
-export default config;
+export default function nextConfig(phase: string): NextConfig {
+  // A production build must never replace files used by a running dev server.
+  return {...config, distDir: phase === PHASE_DEVELOPMENT_SERVER ? '.next-dev' : '.next'};
+}

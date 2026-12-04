@@ -5,6 +5,7 @@
 **/node_modules/
 **/.vercel/
 /.next/
+/.next-dev/
 /.sanity/
 /out/
 **/*.tsbuildinfo

@@ -18,6 +18,66 @@ const {indexingEnabled, sitemapEntry} = require('../lib/seo.ts');
 const robots = require('../app/robots.ts').default;
 const origin = process.env.NEXT_PUBLIC_SITE_URL;
 
+test('quote notification formats every enquiry field and keeps source URLs on the configured domain', () => {
+  const {quoteTemplate} = require('../lib/forms/templates/quote.ts');
+  const {parse} = require('node-html-parser');
+  const data = {name: 'Taylor Brown', email: 'taylor@example.com', phone: '+64 21 123 4567', city: 'Christchurch', property: 'Residential', services: ['Residential: Heat Control', 'Residential: Privacy'], message: 'Afternoon heat\nPlease keep the view.', measurements: 'Two windows\n1200 x 1800 mm', photos: [{name: 'lounge-window.jpg', type: 'image/jpeg', size: 1572864}], formId: 'contact'};
+  const result = quoteTemplate(data, 'http://localhost:3000/contact-for-window-tinting?private=value', new Date('2026-12-04T10:00:00Z'));
+  const root = parse(result.html);
+  for (const value of ['Taylor Brown', 'Christchurch', 'Residential: Heat Control', 'Residential: Privacy', 'Afternoon heat', '1200 x 1800 mm', 'lounge-window.jpg', '1.5 MB', 'Contact page', 'New Zealand time', 'Photos (1)']) assert.ok(root.textContent.includes(value), value);
+  assert.ok(root.querySelector('a[href="mailto:taylor@example.com"]'));
+  assert.ok(root.querySelector('a[href="tel:+64211234567"]'));
+  assert.ok(root.querySelector('a[href="https://www.tintawindow.co.nz/contact-for-window-tinting"]'));
+  assert.ok(!result.html.includes('localhost') && !result.html.includes('private=value'));
+  assert.ok(result.html.includes('Afternoon heat<br>Please keep the view.'));
+  assert.ok(result.text.includes(data.message) && result.text.includes(data.measurements));
+  assert.ok(result.text.includes('lounge-window.jpg') && result.text.includes('taylor@example.com'));
+});
+
+test('quote notification escapes user HTML and handles optional fields without unsafe links', () => {
+  const {quoteTemplate, quoteSubject} = require('../lib/forms/templates/quote.ts');
+  const {parse} = require('node-html-parser');
+  const data = {name: '<img src=x onerror=alert(1)>', email: 'customer?bcc=other@example.com', phone: 'javascript:alert(1)', city: 'Test\r\nBcc: unwanted', property: 'Unsure', services: [], message: '<script>alert(1)</script>\nA & B', measurements: '', photos: [], formId: 'quote-popup'};
+  const result = quoteTemplate(data, 'javascript:alert(1)');
+  const root = parse(result.html);
+  assert.equal(root.querySelectorAll('script,img').length, 0);
+  assert.ok(root.textContent.includes(data.name) && root.textContent.includes('<script>alert(1)</script>'));
+  assert.ok(!result.html.includes('href="javascript:') && !result.html.includes('href="tel:'));
+  assert.ok(result.html.includes('mailto:customer%3Fbcc%3Dother@example.com'));
+  assert.ok(result.html.includes('No photos were attached') && result.html.includes('Get a Quote popup'));
+  assert.ok(result.text.includes('Not supplied') && result.text.includes('Help me choose'));
+  assert.ok(!/[\r\n]/.test(quoteSubject(data)));
+});
+
+test('enquiry confirmation accepts only a fresh receipt from a supported form', () => {
+  const {parseEnquiryReceipt} = require('../lib/forms/confirmation.ts');
+  const now = 1800000000000;
+  const valid = {accepted: true, formId: 'contact', sourcePath: '/contact-for-window-tinting', createdAt: now};
+  const parse = value => parseEnquiryReceipt(JSON.stringify(value), now);
+  for (const formId of ['homepage', 'quote-popup', 'contact']) {
+    assert.deepEqual(parse({...valid, formId}), {formId, sourcePath: valid.sourcePath});
+  }
+  for (const value of [null, {}, {...valid, accepted: false}, {...valid, formId: 'unknown'}, {...valid, sourcePath: '//example.com'}, {...valid, sourcePath: '/?email=private@example.com'}, {...valid, createdAt: now + 1}, {...valid, createdAt: now - 1800001}]) assert.equal(parse(value), null);
+  assert.equal(parseEnquiryReceipt('invalid JSON', now), null);
+  assert.equal(parseEnquiryReceipt(null, now), null);
+});
+
+test('enquiry completion stores attribution without mutating React confirmation markup', () => {
+  const vm = require('node:vm');
+  const stored = new Map();
+  const destinations = [];
+  const context = {window: {}, sessionStorage: {setItem: (key, value) => stored.set(key, value)}, location: {pathname: '/contact-for-window-tinting', assign: path => destinations.push(path)}};
+  vm.runInNewContext(readFileSync(require.resolve('../public/enquiry-flow.js'), 'utf8'), context);
+  context.window.tintEnquiry.complete('unknown');
+  assert.equal(stored.size, 0);
+  context.window.tintEnquiry.complete('contact');
+  const {enquiryReceiptKey, parseEnquiryReceipt} = require('../lib/forms/confirmation.ts');
+  const receipt = JSON.parse(stored.get(enquiryReceiptKey));
+  assert.deepEqual(Object.keys(receipt).sort(), ['accepted', 'createdAt', 'formId', 'sourcePath']);
+  assert.ok(parseEnquiryReceipt(stored.get(enquiryReceiptKey)));
+  assert.deepEqual(destinations, ['/thank-you']);
+});
+
 test('Site Settings validates JSON-LD and the Search Console verification code', async () => {
   const {parseSchemaMarkup, serializeSchemaMarkup, validateSchemaMarkup, siteVerification, validateGoogleSiteVerification} = require('../lib/siteSettings.ts');
   const {globalContent} = require('../sanity/schemas/globalContent.ts');
@@ -189,7 +249,8 @@ test('legacy section references allow unpublished sections while content links s
 
 test('non-www requests redirect to the configured www host, preserving paths and queries', async () => {
   const {unstable_getResponseFromNextConfig, getRedirectUrl} = require('next/experimental/testing/server');
-  const nextConfig = require('../next.config.ts').default;
+  const {PHASE_PRODUCTION_BUILD} = require('next/constants');
+  const nextConfig = require('../next.config.ts').default(PHASE_PRODUCTION_BUILD);
   for (const path of ['/', '/locations/christchurch?source=quote&film=privacy']) {
     const response = await unstable_getResponseFromNextConfig({url: 'https://tintawindow.co.nz' + path, nextConfig});
     assert.equal(response.status, 308);
@@ -200,6 +261,14 @@ test('non-www requests redirect to the configured www host, preserving paths and
     assert.equal(response.status, 200, host);
     assert.equal(getRedirectUrl(response), null, host);
   }
+});
+
+test('development and production keep page chunks in separate build directories', () => {
+  const {PHASE_DEVELOPMENT_SERVER, PHASE_PRODUCTION_BUILD, PHASE_PRODUCTION_SERVER} = require('next/constants');
+  const configure = require('../next.config.ts').default;
+  assert.equal(configure(PHASE_DEVELOPMENT_SERVER).distDir, '.next-dev');
+  assert.equal(configure(PHASE_PRODUCTION_BUILD).distDir, '.next');
+  assert.equal(configure(PHASE_PRODUCTION_SERVER).distDir, '.next');
 });
 
 test('every page initializes without references to uncreated section documents', () => {

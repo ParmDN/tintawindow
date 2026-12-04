@@ -7,6 +7,8 @@ import type {CmsImage} from '../../lib/sanity/types';
 import {hasRichText} from '../../lib/sanity/richContent';
 import {PortableText} from './PortableText';
 import {RichText} from './RichText';
+import type {ReactNode} from 'react';
+import {EnquiryConfirmation} from '../forms/EnquiryConfirmation';
 
 function metadata(node?: Element): CmsImage | undefined {
   try { return JSON.parse(node?.attribs['data-cms-image'] || 'null') ?? undefined; } catch { return undefined; }
@@ -19,9 +21,24 @@ function captionImage(node: Element): Element | undefined {
   return undefined;
 }
 /** Local markup/attributes stay intact. Only explicitly supplied CMS image content is replaced. */
-export function CmsMarkup({html}: {html: string}) {
+export function CmsMarkup({html, confirmation}: {html: string; confirmation?: {heading?: string; message?: ReactNode}}) {
   const replace = (node: DOMNode) => {
     if (!(node instanceof Element)) return;
+    if ('data-enquiry-confirmation' in node.attribs) {
+      const renderConfirmation = (accepted: boolean) => <section {...attributesToProps(node.attribs)}>{domToReact(node.children as DOMNode[], {replace(child) {
+        if (child instanceof Element) {
+          const props = attributesToProps(child.attribs);
+          if (accepted && child.name === 'h1') return <h1 {...props}>{confirmation?.heading ?? 'Thank you for your enquiry.'}</h1>;
+          if (accepted && 'data-confirmation-message' in child.attribs) return <p {...props}>{confirmation?.message ?? 'Your enquiry has been received by our team.'}</p>;
+          if (child.name === 'p' && child.parent instanceof Element && child.parent.attribs.class?.split(/\s+/).includes('thank-you-note')) {
+            if (accepted) return <p {...props}>Your enquiry and any attached photos have been recorded for our team.</p>;
+            if (child.children.some(text => text.type === 'text' && text.data.startsWith('Online sending is not available yet.'))) return <p {...props}>Use the enquiry form to send your details and photos, or call or email us to discuss your windows.</p>;
+          }
+        }
+        return replace(child);
+      }})}</section>;
+      return <EnquiryConfirmation received={renderConfirmation(true)}>{renderConfirmation(false)}</EnquiryConfirmation>;
+    }
     if (node.attribs['data-cms-rich']) {
       let rich;
       try {rich = JSON.parse(node.attribs['data-cms-rich']);} catch { /* Keep the original markup if malformed. */ }

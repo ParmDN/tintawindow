@@ -20,7 +20,7 @@ npm run build
 npx next start
 ```
 
-`npm run build` runs `next build` and produces `.next/`. `next start` serves the production build. The old `out/` directory is not the current build output.
+`npm run dev` and `npm run studio:dev` use `.next-dev/`. `npm run build` runs `next build` and produces `.next/`; `next start` serves that production build. These separate directories prevent production builds from deleting chunks used by the running development server. Restart the dev server after changing this configuration. The old `out/` directory is not the current build output.
 
 ## Configuration
 
@@ -54,6 +54,10 @@ The **Custom Code** tab in **Site Settings → Site Identity & SEO** contains **
 ## Enquiries and attachments
 
 `/api/forms/quote` stores enquiries in Sanity before acknowledging success. Resend notifications run after storage, so notification failures do not discard saved enquiries. Studio groups submissions using the `Pacific/Auckland` timezone.
+
+Notification emails use the Tint A Window colours and a responsive table layout, with contact details, a customer message, project details, photo filenames and the submission source. Reply and Call actions link to the customer; the email's Reply-To is also the customer's address. Subjects include the customer's name and city. Received times use New Zealand time, source links use `NEXT_PUBLIC_SITE_URL`, and a plain-text version accompanies the HTML.
+
+After an accepted submission, the thank-you page renders the published confirmation copy after React hydration. Its one-use, 30-minute session receipt stores only form placement and source path. Direct visits and refreshes show neutral contact information and do not emit another conversion event. A saved enquiry and an email delivery are separate events; check Resend delivery logs when investigating a missing notification.
 
 Quote forms support up to five JPG, PNG or WebP photos, up to 5 MiB each. Files upload in 512 KiB parts and are verified before completion. Upload capabilities expire after 30 minutes. Studio supports authenticated preview and download, and email notifications attach the original files.
 
