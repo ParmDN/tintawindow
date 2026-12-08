@@ -2,10 +2,16 @@ const cmsUi=(()=>{try{return JSON.parse(document.getElementById('cms-ui')?.textC
 const uiText=(key,fallback,values={})=>(typeof cmsUi[key]==='string'&&cmsUi[key].trim()?cmsUi[key]:fallback).replace(/\{(\w+)\}/g,(match,key)=>Object.hasOwn(values,key)?String(values[key]):match);
 const one=(s,root=document)=>root.querySelector(s), all=(s,root=document)=>[...root.querySelectorAll(s)];
 const mobile=one('.mobile-toggle'),nav=one('#site-nav');
-const closeGroups=()=>all('.nav-toggle').forEach(b=>{b.setAttribute('aria-expanded','false');one('#'+b.getAttribute('aria-controls')).hidden=true;});
+const hoverOpenedMenus=new WeakSet();
+const closeGroups=()=>all('.nav-toggle').forEach(b=>{b.setAttribute('aria-expanded','false');one('#'+b.getAttribute('aria-controls')).hidden=true;hoverOpenedMenus.delete(b);});
 function closeNav(){mobile.setAttribute('aria-expanded','false');nav.classList.remove('open');document.body.classList.remove('menu-open');closeGroups();}
 mobile?.addEventListener('click',()=>{const open=mobile.getAttribute('aria-expanded')!=='true';mobile.setAttribute('aria-expanded',String(open));nav.classList.toggle('open',open);document.body.classList.toggle('menu-open',open);if(!open)closeGroups();});
-all('.nav-toggle').forEach(b=>b.addEventListener('click',()=>{const open=b.getAttribute('aria-expanded')!=='true';closeGroups();b.setAttribute('aria-expanded',String(open));one('#'+b.getAttribute('aria-controls')).hidden=!open;}));
+all('.nav-toggle').forEach(b=>b.addEventListener('click',e=>{
+ // Mouse entry can open the panel before its first click. That click keeps it
+ // open; another click closes it. Keyboard activation keeps normal toggling.
+ const open=b.getAttribute('aria-expanded')!=='true'||e.detail>0&&hoverOpenedMenus.has(b);
+ closeGroups();b.setAttribute('aria-expanded',String(open));one('#'+b.getAttribute('aria-controls')).hidden=!open;
+}));
 document.addEventListener('click',e=>{if(!e.target.closest('.nav-group'))closeGroups();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){const active=one('.nav-toggle[aria-expanded="true"]');if(active){closeGroups();active.focus();}else if(nav?.classList.contains('open')){closeNav();mobile.focus();}}});
 all('#site-nav a').forEach(a=>a.addEventListener('click',closeNav));
@@ -227,10 +233,10 @@ calmMotion.addEventListener('change',()=>{
 all('.nav-group').forEach(group=>{
  const toggle=one('.nav-toggle',group),panel=one('.nav-panel',group);let hideTimer;
  const desktop=()=>matchMedia('(min-width:1101px) and (hover:hover)').matches;
- function open(){clearTimeout(hideTimer);closeGroups();toggle.setAttribute('aria-expanded','true');panel.hidden=false;}
+ function open(){clearTimeout(hideTimer);const openedByHover=toggle.getAttribute('aria-expanded')!=='true'||hoverOpenedMenus.has(toggle);closeGroups();toggle.setAttribute('aria-expanded','true');panel.hidden=false;if(openedByHover)hoverOpenedMenus.add(toggle);}
  group.addEventListener('pointerenter',e=>{if(desktop()&&e.pointerType==='mouse')open();});
- group.addEventListener('pointerleave',()=>{if(desktop())hideTimer=setTimeout(()=>{if(!group.contains(document.activeElement)){toggle.setAttribute('aria-expanded','false');panel.hidden=true;}},180);});
- group.addEventListener('focusout',e=>{if(!group.contains(e.relatedTarget)){toggle.setAttribute('aria-expanded','false');panel.hidden=true;}});
+ group.addEventListener('pointerleave',()=>{if(desktop())hideTimer=setTimeout(()=>{if(!group.contains(document.activeElement)){toggle.setAttribute('aria-expanded','false');panel.hidden=true;hoverOpenedMenus.delete(toggle);}},180);});
+ group.addEventListener('focusout',e=>{if(!group.contains(e.relatedTarget)){toggle.setAttribute('aria-expanded','false');panel.hidden=true;hoverOpenedMenus.delete(toggle);}});
 });
 // A native modal keeps keyboard focus inside it and restores the opening button.
 const quotePopup=one('.quote-dialog');let quoteOpener;
