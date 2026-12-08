@@ -18,6 +18,86 @@ const {indexingEnabled, sitemapEntry} = require('../lib/seo.ts');
 const robots = require('../app/robots.ts').default;
 const origin = process.env.NEXT_PUBLIC_SITE_URL;
 
+function runtimeDocument(readyState = 'complete') {
+  const events = new EventTarget(), appended = [], elements = new Map();
+  class Script extends EventTarget {
+    dataset = {};
+    remove() {elements.delete(this.dataset.siteRuntime);}
+  }
+  return {
+    readyState, appended,
+    querySelector: selector => elements.get(selector.match(/data-site-runtime="([^"]+)"/)?.[1]),
+    createElement: () => new Script(),
+    addEventListener: (...args) => events.addEventListener(...args),
+    dispatchEvent: event => events.dispatchEvent(event),
+    body: {append(script) {appended.push(script); elements.set(script.dataset.siteRuntime, script);}},
+  };
+}
+const nextRuntimeTask = () => new Promise(resolve => setImmediate(resolve));
+
+test('website controls wait for the page commit and complete HTML, then load once in order', async () => {
+  const previousDocument = global.document;
+  const runtimePath = require.resolve('../lib/siteScripts.ts');
+  const previousRuntime = require.cache[runtimePath];
+  delete require.cache[runtimePath];
+  const document = global.document = runtimeDocument('loading');
+  try {
+    const React = require('react');
+    const {renderToStaticMarkup} = require('react-dom/server');
+    const {PageScripts} = require('../components/layout/PageScripts.tsx');
+    assert.equal(renderToStaticMarkup(React.createElement(PageScripts)), '');
+    assert.equal(document.appended.length, 0, 'server rendering must not start DOM scripts');
+    const {loadSiteScripts, siteScriptSources} = require(runtimePath);
+    const first = loadSiteScripts();
+    assert.equal(loadSiteScripts(), first, 'Strict Mode must share the pending load');
+    assert.equal(document.appended.length, 0, 'streamed footer must finish parsing');
+    document.readyState = 'interactive';
+    document.dispatchEvent(new Event('DOMContentLoaded'));
+    await nextRuntimeTask();
+    for (const [index, source] of siteScriptSources.entries()) {
+      assert.equal(document.appended.length, index + 1);
+      assert.equal(document.appended[index].src, source);
+      assert.equal(document.appended[index].async, false);
+      document.appended[index].dispatchEvent(new Event('load'));
+      await nextRuntimeTask();
+    }
+    await first;
+    await loadSiteScripts();
+    assert.equal(document.appended.length, 3, 'a repeated mount must not duplicate listeners or carousels');
+  } finally {
+    if (previousDocument === undefined) delete global.document; else global.document = previousDocument;
+    if (previousRuntime) require.cache[runtimePath] = previousRuntime; else delete require.cache[runtimePath];
+    delete require.cache[require.resolve('../components/layout/PageScripts.tsx')];
+  }
+});
+
+test('website script loading can retry a failed request without reexecuting loaded scripts', async () => {
+  const previousDocument = global.document;
+  const runtimePath = require.resolve('../lib/siteScripts.ts');
+  const previousRuntime = require.cache[runtimePath];
+  delete require.cache[runtimePath];
+  const document = global.document = runtimeDocument();
+  try {
+    const {loadSiteScripts} = require(runtimePath);
+    const first = loadSiteScripts();
+    document.appended[0].dispatchEvent(new Event('load'));
+    await nextRuntimeTask();
+    document.appended[1].dispatchEvent(new Event('error'));
+    await assert.rejects(first, /Could not load website controls: \/site.js/);
+    const retry = loadSiteScripts();
+    await nextRuntimeTask();
+    assert.deepEqual(document.appended.map(script => script.src), ['/enquiry-flow.js', '/site.js', '/site.js']);
+    document.appended[2].dispatchEvent(new Event('load'));
+    await nextRuntimeTask();
+    document.appended[3].dispatchEvent(new Event('load'));
+    await retry;
+    assert.equal(document.appended.filter(script => script.src === '/enquiry-flow.js').length, 1);
+  } finally {
+    if (previousDocument === undefined) delete global.document; else global.document = previousDocument;
+    if (previousRuntime) require.cache[runtimePath] = previousRuntime; else delete require.cache[runtimePath];
+  }
+});
+
 test('quote notification formats every enquiry field and keeps source URLs on the configured domain', () => {
   const {quoteTemplate} = require('../lib/forms/templates/quote.ts');
   const {parse} = require('node-html-parser');
@@ -356,7 +436,8 @@ test('robots and indexing use the same switch and always block previews', () => 
     assert.equal(value.sitemap, origin + '/sitemap.xml');
     if (expected) {
       assert.equal(value.rules.allow, '/');
-      for (const path of ['/studio', '/api/', '/thank-you', '/design-review']) assert.ok(value.rules.disallow.includes(path));
+      for (const path of ['/studio', '/api/', '/design-review']) assert.ok(value.rules.disallow.includes(path));
+      assert.ok(!value.rules.disallow.includes('/thank-you'), 'crawlers must be able to read the thank-you noindex');
     } else assert.equal(value.rules.disallow, '/');
   }
 });

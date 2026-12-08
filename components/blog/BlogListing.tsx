@@ -2,6 +2,7 @@ import {getBlogSections, getBlogList, getBlogCategories, getRecentPosts, type Bl
 import {BlogCard, BlogCta, BlogSidebar} from './BlogParts';
 import {SanityImage} from '../cms/SanityImage';
 import {RichText} from '../cms/RichText';
+import {PageScripts} from '../layout/PageScripts';
 
 export default async function BlogListing({searchParams, taxonomy}: {searchParams: Promise<{category?: string; tag?: string; page?: string}>; taxonomy?: {kind: 'category' | 'tag'; term: BlogTerm}}) {
   const query = await searchParams;
@@ -25,5 +26,6 @@ export default async function BlogListing({searchParams, taxonomy}: {searchParam
     <BlogCta section={sections['blogPage.internalCta']} />
     {sections['blogPage.sidebar']?.enabled && <section className="section"><BlogSidebar section={sections['blogPage.sidebar']} recent={recent} /></section>}
     <BlogCta section={sections['blogPage.footerCta']} />
+    <PageScripts />
   </main>;
 }

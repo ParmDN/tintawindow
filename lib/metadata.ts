@@ -4,10 +4,11 @@ import { images } from '../content/images';
 import { customerPolish } from '../content/customer-polish';
 import { escapeHtml as esc } from './html';
 import {SITE_ORIGIN, canonicalUrl} from './site';
+import {siteScriptSources as classicScripts} from './siteScripts';
+export {classicScripts};
 
 export const origin = SITE_ORIGIN;
 export const stylesheets = ['fonts.css', 'style.css', 'boutique.css', 'brand.css', 'surfaces.css', 'revision.css', 'fresh.css', 'polish.css', 'atelier.css', 'signature.css', 'film-guide.css', 'refinement.css', 'responsive-sections.css', 'client-polish.css', 'shoot-media-715.css', 'team-ui-715.css', 'story-717.css', 'service-layout-717.css', 'launch-polish-717.css', 'team-ui-718.css', 'photo-alignment-719.css', 'placement-polish-720.css'] as const;
-export const classicScripts = ['/enquiry-flow.js', '/site.js', '/team-ui-715.js'] as const;
 type Schema = Record<string, unknown>;
 export interface HeadContent {
   title: string;

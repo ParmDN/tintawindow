@@ -11,6 +11,7 @@ import {imageUrl} from '@/lib/sanity/image';
 import {origin} from '@/lib/metadata';
 import {contentMetadata} from '@/lib/sanity/metadataFields';
 import {SITE_TIMEZONE, canonicalUrl} from '@/lib/site';
+import {PageScripts} from '@/components/layout/PageScripts';
 
 export async function generateMetadata({params}: {params: Promise<{slug: string}>}): Promise<Metadata> {
   const post = await getBlogPost((await params).slug);
@@ -33,5 +34,6 @@ export default async function ArticlePage({params}: {params: Promise<{slug: stri
     {related.length > 0 && <section className="section"><h2>{labels?.related ?? 'Related articles'}</h2><div className="project-pair">{related.map(item => <BlogCard key={item._id} post={item} />)}</div></section>}
     <BlogCta section={sections['blogPage.footerCta']} />
     <RelatedPages links={post.relatedLinks} />
+    <PageScripts />
   </main>;
 }

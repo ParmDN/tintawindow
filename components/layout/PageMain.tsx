@@ -6,6 +6,7 @@ import {canonicalUrl} from '../../lib/site';
 import {RelatedPages} from '../cms/RelatedPages';
 import {richTextOrPlain, hasRichText} from '../../lib/sanity/richContent';
 import {PortableText} from '../cms/PortableText';
+import {PageScripts} from './PageScripts';
 
 /** Server-only route adapter. It neither wraps nor re-polishes final mainHtml. */
 export async function PageMain({ path }: { path: string }) {
@@ -37,5 +38,6 @@ export async function PageMain({ path }: { path: string }) {
   return <>
     <script type="application/ld+json" dangerouslySetInnerHTML={{__html: jsonLd}} />
     <main id="main" suppressHydrationWarning><CmsMarkup html={page.mainHtml} confirmation={{heading: confirmation?.heading, message: hasRichText(confirmation?.messageRich) ? <PortableText value={confirmation.messageRich} inline /> : confirmation?.message}} /><RelatedPages links={page.cms?.relatedLinks} /></main>
+    <PageScripts />
   </>;
 }

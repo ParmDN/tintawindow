@@ -19,9 +19,6 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const schemaMarkup = serializeSchemaMarkup(globals['global.siteSettings']?.schemaMarkup);
   return <html lang="en-NZ">
     <head>
-      <script src="/enquiry-flow.js" defer />
-      <script src="/site.js" defer />
-      <script src="/team-ui-715.js" defer />
       {schemaMarkup && <script id="site-schema-markup" type="application/ld+json" dangerouslySetInnerHTML={{__html: schemaMarkup}} />}
       <CustomCode code={globals['global.siteSettings']?.customHeadCode} placement="head" />
     </head>
